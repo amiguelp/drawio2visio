@@ -117,7 +117,9 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 | Textos sueltos sobre una flecha que quedan debajo y sin fondo | Todo se escribe en el mismo orden de apilado que en draw.io y los textos conservan su fondo (`labelBackgroundColor` o relleno) |
 | Transparencias (`opacity`, `fillOpacity`, `strokeOpacity`, `textOpacity`) perdidas | Se pasan a la transparencia de relleno, línea, imagen y texto de Visio |
 | Esquinas redondeadas mucho más grandes en Visio: el exportador pone el radio al 10 % del ancho | Radio calculado como draw.io (15 % del lado menor, o `arcSize` / `absoluteArcSize` de la forma; flechas redondeadas incluidas) |
-| Muestras de línea de las leyendas (un `<span>` vacío con borde dentro del texto) que desaparecen | Se dibujan como líneas de Visio en su sitio (color, grosor y discontinuas) y el texto que va detrás conserva su sangría |
+| Muestras de línea de las leyendas (un `<span>` vacío con borde dentro del texto) que desaparecen | Se dibujan como líneas de Visio en su sitio (color, grosor y discontinuas) y el texto que va detrás conserva su sangría (también cuando la muestra está en mitad de la línea) |
+| Imágenes deformadas (un icono redondo en una caja que no es cuadrada sale ovalado) | Se conserva la proporción de la imagen y se centra en su caja, como hace draw.io (salvo con `imageAspect=0`) |
+| Textos verticales (`horizontal=0`) que salen en horizontal y cortados | Cuadro de texto girado 90 grados |
 | Iconos SVG minúsculos y borrosos | Rasterizado a ≥256 px |
 | Iconos de librerías (Cisco, AWS, Citrix, redes, P&ID…) convertidos en cuadrados de color | draw.io dibuja cada icono y se inserta como imagen en alta resolución (su nombre sigue siendo texto editable). Se añaden las librerías de stencils actuales de draw.io |
 | Imágenes pegadas dentro de un texto (p. ej. un diagrama pegado como imagen) | Se insertan como imagen; antes la pestaña quedaba vacía y daba error |

@@ -124,6 +124,12 @@ def label_lines(o, d):
         out = []
         for segs in runs:
             segs = [dict(r, text=r['text'].replace('\xa0', ' '), font=visio_font(r.get('font'))) for r in segs]
+            # hueco de una muestra de línea en mitad del texto (leyendas): espacios
+            for i, r in enumerate(segs):
+                if r.get('lead'):
+                    if i:
+                        segs[i - 1] = dict(segs[i - 1], text=segs[i - 1]['text'].rstrip())
+                    segs[i] = dict(r, text=' ' * r['lead'] + r['text'].lstrip())
             text = ''.join(r['text'] for r in segs).strip()
             if not text:
                 continue
@@ -225,6 +231,39 @@ def image_bytes(url):
         if data:
             return data, os.path.splitext(m.group(1))[1].lower().lstrip('.')
     return None, None
+
+def image_ratio(url):
+    """Ancho/alto natural de la imagen (viewBox o width/height del SVG, tamaño del
+    PNG/JPG), o None si no se sabe."""
+    data, kind = image_bytes(url)
+    if data is None:
+        return None
+    try:
+        if kind == 'svg' or b'<svg' in data[:300]:
+            head = re.search(rb'<svg\b[^>]*>', data)
+            head = head.group(0) if head else b''
+            vb = re.search(rb'viewBox=["\']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)', head)
+            if vb and float(vb.group(2)) > 0:
+                return float(vb.group(1)) / float(vb.group(2))
+            w = re.search(rb'\bwidth=["\']([\d.]+)', head); h = re.search(rb'\bheight=["\']([\d.]+)', head)
+            if w and h and float(h.group(1)) > 0:
+                return float(w.group(1)) / float(h.group(1))
+            return None
+        im = Image.open(io.BytesIO(data))
+        return im.width / im.height if im.height else None
+    except Exception:
+        return None
+
+def fit_box(box, ratio):
+    """Caja centrada dentro de box con la proporción ratio (como draw.io con imageAspect=1)."""
+    x, y, w, h = box
+    if not ratio or not w or not h or abs(w / h - ratio) < 0.02 * ratio:
+        return box
+    if w / h > ratio:
+        nw = h * ratio
+        return (x + (w - nw) / 2, y, nw, h)
+    nh = w / ratio
+    return (x, y + (h - nh) / 2, w, nh)
 
 def hires_image(url, box, bg):
     """Rasterize to >=4x the display size; bg=None keeps transparency."""
@@ -439,6 +478,15 @@ for k, o in enumerate(dump):
     # ---- plain text cells
     if 'text' in d and not d.get('shape') and not o.get('raster'):
         id2idx[o['id']] = len(meta)
+        if d.get('horizontal') == '0' and lines:
+            # texto vertical (horizontal=0): cuadro girado -90 grados, como la cabecera
+            # de un swimlane vertical
+            vm = {'align': 'center', 'valign': 'middle', 'margins': (0, 0, 0, 0), 'bold': False, 'image': False,
+                  'runs': runs_of(lines)}
+            x, y, w, h = b
+            emit_vertex(text_style('center', 'middle', lines[0], 'rotation=-90;'), '\n'.join(l['text'] for l in lines),
+                        (x + w / 2 - h / 2, y + h / 2 - w / 2, h, w), vm)
+            continue
         emit_text_block(lines, b, d.get('align', 'center'), d.get('verticalAlign', 'middle'), bg=bg_of(d, True),
                         wrap_tb=o.get('tb') if d.get('whiteSpace') == 'wrap' else None)
         continue
@@ -472,8 +520,13 @@ for k, o in enumerate(dump):
     if is_image:
         # keep the transparency, as in draw.io (Visio honours PNG alpha); filling it with
         # a guessed background colour left white boxes on coloured containers
-        img = hires_image(d.get('image', ''), b, None)
-        emit_vertex('shape=image;html=1;imageAspect=0;aspect=fixed;image=%s;' % img, '', b,
+        # draw.io conserva la proporción de la imagen (imageAspect=1, por defecto) y la
+        # centra en la caja; el exportador la estira a toda la caja (círculos ovalados)
+        ib = b
+        if d.get('imageAspect', '1') != '0' and not o.get('raster'):
+            ib = fit_box(b, image_ratio(d.get('image', '')))
+        img = hires_image(d.get('image', ''), ib, None)
+        emit_vertex('shape=image;html=1;imageAspect=0;aspect=fixed;image=%s;' % img, '', ib,
                     {'align': 'center', 'valign': 'middle', 'margins': (0, 0, 0, 0), 'bold': False, 'image': True,
                      'shadow': is_on(d, 'shadow')})
     else:

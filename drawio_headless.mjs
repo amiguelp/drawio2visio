@@ -176,7 +176,9 @@ if (mode === 'dump') {
         while (root && root.childNodes.length === 1 && root.firstElementChild && root.firstElementChild.tagName === 'DIV') root = root.firstElementChild;
         if (!root) return null;
         const rootLeft = contentBox(root).left;
-        let indentNext = false;
+        let indentNext = false, gapNext = false, lastRight = null;
+        const cv = document.createElement('canvas').getContext('2d');
+        const charRect = (node, i) => { const rg = document.createRange(); rg.setStart(node, i); rg.setEnd(node, i + 1); return rg.getClientRects()[0]; };
         const deco = (c) => {
           const cs = getComputedStyle(c);
           if (c.textContent.trim() || c.querySelector('img,svg')) return;
@@ -192,6 +194,7 @@ if (mode === 'dump') {
             found = true;
           }
           if (found && !lines[lines.length - 1].length) indentNext = true;
+          else if (found) gapNext = true;
         };
         const walkT = (n) => {
           for (const c of n.childNodes) {
@@ -207,10 +210,22 @@ if (mode === 'dump') {
                   if (rc) run.indent = Math.max(0, (rc.left - rootLeft) / s);
                   indentNext = false;
                 }
+                if (gapNext && t.trim() && lastRight !== null) {
+                  // muestra de línea en mitad del texto: hueco medido en espacios de la
+                  // fuente, para que el texto de detrás empiece donde lo pinta draw.io
+                  const pcs = getComputedStyle(c.parentElement);
+                  cv.font = pcs.fontStyle + ' ' + pcs.fontWeight + ' ' + pcs.fontSize + ' ' + pcs.fontFamily;
+                  const sw = cv.measureText(' ').width * kOf(c.parentElement);
+                  const rc = charRect(c, c.textContent.search(/\S/));
+                  if (rc && sw > 0) run.lead = Math.max(1, Math.round((rc.left - lastRight) / sw));
+                  gapNext = false;
+                }
+                const lastNs = c.textContent.search(/\S\s*$/);
+                if (lastNs >= 0) { const rc = charRect(c, lastNs); if (rc) lastRight = rc.right; }
                 lines[lines.length - 1].push(run);
               }
             } else if (c.nodeType === 1) {
-              if (c.tagName === 'BR') { lines.push([]); indentNext = false; continue; }
+              if (c.tagName === 'BR') { lines.push([]); indentNext = gapNext = false; lastRight = null; continue; }
               if (getComputedStyle(c).display === 'none') continue;
               deco(c);
               const blk = BLOCK.test(c.tagName);

@@ -73,6 +73,8 @@ def merge(dst, inputs):
             if typ == REL_MASTER:
                 tgt = '../masters/' + local_master.get(tgt, tgt.split('/')[-1])
             elif tgt.startswith('../media/'):
+                if 'visio/media/' + tgt[len('../media/'):] not in names:
+                    continue        # imagen enlazada que el exportador no llegó a escribir
                 media_n[0] += 1
                 ext = tgt.rsplit('.', 1)[-1]
                 newname = 'image%d.%s' % (media_n[0], ext)

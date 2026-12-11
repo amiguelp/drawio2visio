@@ -117,6 +117,7 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 | Textos sueltos sobre una flecha que quedan debajo y sin fondo | Todo se escribe en el mismo orden de apilado que en draw.io y los textos conservan su fondo (`labelBackgroundColor` o relleno) |
 | Transparencias (`opacity`, `fillOpacity`, `strokeOpacity`, `textOpacity`) perdidas | Se pasan a la transparencia de relleno, línea, imagen y texto de Visio |
 | Esquinas redondeadas mucho más grandes en Visio: el exportador pone el radio al 10 % del ancho | Radio calculado como draw.io (15 % del lado menor, o `arcSize` / `absoluteArcSize` de la forma; flechas redondeadas incluidas) |
+| Muestras de línea de las leyendas (un `<span>` vacío con borde dentro del texto) que desaparecen | Se dibujan como líneas de Visio en su sitio (color, grosor y discontinuas) y el texto que va detrás conserva su sangría |
 | Iconos SVG minúsculos y borrosos | Rasterizado a ≥256 px |
 | Iconos de librerías (Cisco, AWS, Citrix, redes, P&ID…) convertidos en cuadrados de color | draw.io dibuja cada icono y se inserta como imagen en alta resolución (su nombre sigue siendo texto editable). Se añaden las librerías de stencils actuales de draw.io |
 | Imágenes pegadas dentro de un texto (p. ej. un diagrama pegado como imagen) | Se insertan como imagen; antes la pestaña quedaba vacía y daba error |
@@ -126,8 +127,14 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 - Al mover una forma, Visio vuelve a trazar sus flechas a su manera
   (ángulos rectos). Si prefieres que nunca cambien, usa `--no-glue`.
 - Las etiquetas de las flechas siguen siendo cuadros de texto aparte.
+- Los iconos de draw.io más nuevos que la librería local (por ejemplo los
+  de Azure recientes, como `AI_Studio.svg`) se descargan la primera vez del
+  repositorio de draw.io en GitHub (`raw.githubusercontent.com`) y se guardan
+  en la caché; sale el aviso *icono descargado de draw.io*. Para no
+  descargar nada: variable de entorno `DRAWIO2VISIO_NO_DOWNLOAD=1`.
 - Si un aviso dice *imagen no encontrada localmente*, el icono venía de una
-  URL externa. Pásale un sustituto con `--image-map`:
+  URL externa o no se pudo descargar (sin conexión, proxy). El hueco del
+  icono queda vacío. Pásale un sustituto con `--image-map`:
   ```json
   {"PowerBI.svg": "C:/iconos/power-bi.png"}
   ```

@@ -111,13 +111,28 @@ def rich_text(sh, runs, ha, text_trans=0):
         sh = re.sub(r'<Section N="Character">.*?</Section>', lambda m: char, sh, count=1, flags=re.S)
     else:
         sh = sh.replace('<Text>', char + '<Text>', 1)
-    para = '<Section N="Paragraph"><Row IX="0"><Cell N="HorzAlign" V="%d"/></Row></Section>' % ha
+    # sangría de primera línea (texto que va detrás de una muestra de línea en una
+    # leyenda): una fila de Paragraph por línea con su IndFirst
+    indents = [(ln['segs'][0].get('indent') or 0) if ln['segs'] else 0 for ln in runs]
+    if any(indents):
+        para = '<Section N="Paragraph">%s</Section>' % ''.join(
+            # todas las celdas: solo la fila 0 hereda del estilo; en las demás una celda
+            # que falta vale 0 (SpLine=0 apila todas las líneas en la misma altura)
+            '<Row IX="%d"><Cell N="IndFirst" V="%r"/><Cell N="IndLeft" V="0"/><Cell N="IndRight" V="0"/>'
+            '<Cell N="SpLine" V="-1.2"/><Cell N="SpBefore" V="0"/><Cell N="SpAfter" V="0"/>'
+            '<Cell N="HorzAlign" V="%d"/><Cell N="Bullet" V="0"/><Cell N="BulletStr" V=""/>'
+            '<Cell N="BulletFont" V="0"/><Cell N="TextPosAfterBullet" V="0"/><Cell N="Flags" V="0"/></Row>'
+            % (k, ind / PX, ha)
+            for k, ind in enumerate(indents))
+        body = '\n'.join('<pp IX="%d"/>%s' % (k, l) for k, l in enumerate(lines))
+    else:
+        para = '<Section N="Paragraph"><Row IX="0"><Cell N="HorzAlign" V="%d"/></Row></Section>' % ha
+        body = '<pp IX="0"/>' + '\n'.join(lines)
     if '<Section N="Paragraph">' in sh:
         sh = re.sub(r'<Section N="Paragraph">.*?</Section>', para, sh, count=1, flags=re.S)
     else:
         sh = sh.replace('<Text>', para + '<Text>', 1)
-    body = '\n'.join(lines)
-    return re.sub(r'<Text>.*?</Text>', lambda m: '<Text><pp IX="0"/>%s</Text>' % body, sh, count=1, flags=re.S)
+    return re.sub(r'<Text>.*?</Text>', lambda m: '<Text>%s</Text>' % body, sh, count=1, flags=re.S)
 
 # draw.io px per inch as written by VsdxExport (1 px = 0.254 mm)
 PX = 600 / 5.905511811023622
@@ -396,6 +411,25 @@ if connects:
 pages = re.sub(r'<Cell N="PageWidth" V="[^"]*"/>', '<Cell N="PageWidth" V="%r"/>' % PW, pages)
 pages = re.sub(r'<Cell N="PageHeight" V="[^"]*"/>', '<Cell N="PageHeight" V="%r"/>' % PH, pages)
 
+# Imágenes que el exportador enlaza pero no escribe (iconos que no encontró): se
+# quita el enlace y el ForeignData que lo usa; si no, Visio tiene que reparar el
+# fichero y merge_vsdx no puede copiar la imagen.
+RELS = 'visio/pages/_rels/page1.xml.rels'
+names = set(zin.namelist())
+prels = zin.read(RELS).decode('utf-8') if RELS in names else ''
+missing = set()
+def _keep_rel(m):
+    tgt = re.search(r'Target=["\']([^"\']*)["\']', m.group(0))
+    if tgt and tgt.group(1).startswith('../media/') and 'visio/media/' + tgt.group(1)[len('../media/'):] not in names:
+        missing.add(re.search(r'Id=["\']([^"\']*)["\']', m.group(0)).group(1))
+        return ''
+    return m.group(0)
+prels = re.sub(r'<Relationship\b[^>]*/>', _keep_rel, prels)
+for rid in missing:
+    page = re.sub(r'<ForeignData\b[^>]*>\s*<Rel r:id="%s"\s*/>\s*</ForeignData>' % re.escape(rid), '', page)
+if missing:
+    print('AVISO: %d imagen(es) sin contenido se dejan vacías' % len(missing))
+
 zout = zipfile.ZipFile(a.dst, 'w', zipfile.ZIP_DEFLATED)
 for it in zin.infolist():
     data = zin.read(it.filename)
@@ -403,6 +437,8 @@ for it in zin.infolist():
         data = page.encode('utf-8')
     elif it.filename == 'visio/pages/pages.xml':
         data = pages.encode('utf-8')
+    elif it.filename == RELS:
+        data = prels.encode('utf-8')
     zout.writestr(it, data)
 zout.close()
 print('página %.2f x %.2f in, contenido %.2f x %.2f in, %d formas, %d grupos, %d etiquetas en su forma, %d flechas pegadas'

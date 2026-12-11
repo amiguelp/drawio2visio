@@ -160,7 +160,13 @@ if (mode === 'dump') {
                bold: fw === 'bold' || fw === 'bolder' || parseInt(fw) >= 600, italic: cs.fontStyle === 'italic',
                underline: (cs.textDecorationLine || cs.textDecoration || '').indexOf('underline') >= 0 }; };
     const BLOCK = /^(DIV|P|LI|UL|OL|H[1-6]|TABLE|TR|BLOCKQUOTE|PRE)$/;
+    // Decoraciones dentro del texto: elementos vacíos con borde (p. ej. la muestra de
+    // línea de una leyenda, <span style="display:inline-block;width:40px;border-top:3px solid">).
+    // Visio no las puede llevar en el texto: se guardan como segmentos (o.decos) y el
+    // texto que va detrás, con su sangría real (run.indent, px desde el borde del texto).
+    let decos = [];
     const textRuns = (st) => {
+      decos = [];
       const tn = st.text && st.text.node; if (!tn) return null;
       const lines = [[]];
       const nl = () => { if (lines[lines.length - 1].length) lines.push([]); };
@@ -169,14 +175,44 @@ if (mode === 'dump') {
         let root = fo.querySelector('div');
         while (root && root.childNodes.length === 1 && root.firstElementChild && root.firstElementChild.tagName === 'DIV') root = root.firstElementChild;
         if (!root) return null;
+        const rootLeft = contentBox(root).left;
+        let indentNext = false;
+        const deco = (c) => {
+          const cs = getComputedStyle(c);
+          if (c.textContent.trim() || c.querySelector('img,svg')) return;
+          const rc = c.getBoundingClientRect(); if (rc.width < 2) return;
+          let found = false;
+          for (const side of ['Top', 'Bottom']) {
+            const w = parseFloat(cs['border' + side + 'Width']) || 0, sty = cs['border' + side + 'Style'];
+            if (w <= 0 || sty === 'none' || sty === 'hidden') continue;
+            const bw = w * kOf(c), y = side === 'Top' ? rc.top + bw / 2 : rc.bottom - bw / 2;
+            const a = toModel({ left: rc.left, top: y, width: 0, height: 0 }), b = toModel({ left: rc.right, top: y, width: 0, height: 0 });
+            decos.push({ p: [[a[0], a[1]], [b[0], b[1]]], color: hex(cs['border' + side + 'Color']) || '#000000',
+                         w: bw / s, dashed: sty === 'dashed' || sty === 'dotted' });
+            found = true;
+          }
+          if (found && !lines[lines.length - 1].length) indentNext = true;
+        };
         const walkT = (n) => {
           for (const c of n.childNodes) {
             if (c.nodeType === 3) {
               const t = c.textContent.replace(/\s+/g, ' ');
-              if (t.trim() || (t && lines[lines.length - 1].length)) lines[lines.length - 1].push(Object.assign({ text: t }, fmt(c.parentElement)));
+              if (t.trim() || (t && lines[lines.length - 1].length)) {
+                const run = Object.assign({ text: t }, fmt(c.parentElement));
+                if (indentNext && t.trim()) {
+                  // sangría = dónde empieza de verdad la primera letra de la línea
+                  const i = c.textContent.search(/\S/), rg = document.createRange();
+                  rg.setStart(c, i); rg.setEnd(c, i + 1);
+                  const rc = rg.getClientRects()[0];
+                  if (rc) run.indent = Math.max(0, (rc.left - rootLeft) / s);
+                  indentNext = false;
+                }
+                lines[lines.length - 1].push(run);
+              }
             } else if (c.nodeType === 1) {
-              if (c.tagName === 'BR') { lines.push([]); continue; }
+              if (c.tagName === 'BR') { lines.push([]); indentNext = false; continue; }
               if (getComputedStyle(c).display === 'none') continue;
+              deco(c);
               const blk = BLOCK.test(c.tagName);
               if (blk) nl();
               walkT(c);
@@ -304,7 +340,7 @@ if (mode === 'dump') {
           }
           else { const [x, y] = abs(st.x, st.y); o.b = [x, y, st.width / s, st.height / s]; }
           try { const lay = tableLayout(st); if (lay) o.layout = lay; } catch (e) { o.rerr = 'tabla: ' + String(e).slice(0, 100); }
-          try { const r = textRuns(st); if (r) o.runs = r; } catch (e) {}
+          try { const r = textRuns(st); if (r) o.runs = r; if (decos.length) o.decos = decos; } catch (e) {}
           if (st.text && st.text.boundingBox) {
             const bb = st.text.boundingBox; const [x, y] = abs(bb.x, bb.y);
             o.tb = [x, y, bb.width / s, bb.height / s];

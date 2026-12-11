@@ -126,8 +126,14 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 - Al mover una forma, Visio vuelve a trazar sus flechas a su manera
   (ángulos rectos). Si prefieres que nunca cambien, usa `--no-glue`.
 - Las etiquetas de las flechas siguen siendo cuadros de texto aparte.
+- Los iconos de draw.io más nuevos que la librería local (por ejemplo los
+  de Azure recientes, como `AI_Studio.svg`) se descargan la primera vez del
+  repositorio de draw.io en GitHub (`raw.githubusercontent.com`) y se guardan
+  en la caché; sale el aviso *icono descargado de draw.io*. Para no
+  descargar nada: variable de entorno `DRAWIO2VISIO_NO_DOWNLOAD=1`.
 - Si un aviso dice *imagen no encontrada localmente*, el icono venía de una
-  URL externa. Pásale un sustituto con `--image-map`:
+  URL externa o no se pudo descargar (sin conexión, proxy). El hueco del
+  icono queda vacío. Pásale un sustituto con `--image-map`:
   ```json
   {"PowerBI.svg": "C:/iconos/power-bi.png"}
   ```

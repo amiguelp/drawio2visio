@@ -396,6 +396,25 @@ if connects:
 pages = re.sub(r'<Cell N="PageWidth" V="[^"]*"/>', '<Cell N="PageWidth" V="%r"/>' % PW, pages)
 pages = re.sub(r'<Cell N="PageHeight" V="[^"]*"/>', '<Cell N="PageHeight" V="%r"/>' % PH, pages)
 
+# Imágenes que el exportador enlaza pero no escribe (iconos que no encontró): se
+# quita el enlace y el ForeignData que lo usa; si no, Visio tiene que reparar el
+# fichero y merge_vsdx no puede copiar la imagen.
+RELS = 'visio/pages/_rels/page1.xml.rels'
+names = set(zin.namelist())
+prels = zin.read(RELS).decode('utf-8') if RELS in names else ''
+missing = set()
+def _keep_rel(m):
+    tgt = re.search(r'Target=["\']([^"\']*)["\']', m.group(0))
+    if tgt and tgt.group(1).startswith('../media/') and 'visio/media/' + tgt.group(1)[len('../media/'):] not in names:
+        missing.add(re.search(r'Id=["\']([^"\']*)["\']', m.group(0)).group(1))
+        return ''
+    return m.group(0)
+prels = re.sub(r'<Relationship\b[^>]*/>', _keep_rel, prels)
+for rid in missing:
+    page = re.sub(r'<ForeignData\b[^>]*>\s*<Rel r:id="%s"\s*/>\s*</ForeignData>' % re.escape(rid), '', page)
+if missing:
+    print('AVISO: %d imagen(es) sin contenido se dejan vacías' % len(missing))
+
 zout = zipfile.ZipFile(a.dst, 'w', zipfile.ZIP_DEFLATED)
 for it in zin.infolist():
     data = zin.read(it.filename)
@@ -403,6 +422,8 @@ for it in zin.infolist():
         data = page.encode('utf-8')
     elif it.filename == 'visio/pages/pages.xml':
         data = pages.encode('utf-8')
+    elif it.filename == RELS:
+        data = prels.encode('utf-8')
     zout.writestr(it, data)
 zout.close()
 print('página %.2f x %.2f in, contenido %.2f x %.2f in, %d formas, %d grupos, %d etiquetas en su forma, %d flechas pegadas'

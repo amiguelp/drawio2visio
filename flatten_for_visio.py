@@ -25,7 +25,7 @@ Why each transformation exists (Visio import/export loses these otherwise):
 Writes <flat.drawio>.meta.json for post_vsdx.py and prints warnings (e.g.
 images that could not be resolved locally).
 """
-import argparse, base64, hashlib, html, io, json, os, re, sys, urllib.parse
+import argparse, base64, hashlib, html, io, json, os, re, sys, urllib.parse, urllib.request
 
 ap = argparse.ArgumentParser()
 ap.add_argument('dump'); ap.add_argument('out')
@@ -174,6 +174,28 @@ def find_local(name):
                 _index.setdefault(f.lower(), os.path.join(root, f))
     return _index.get(name.lower())
 
+# Iconos de img/lib que no están en la copia local (la librería viene de draw.io 15.7
+# y la app actual ofrece iconos más nuevos, p. ej. azure2/.../AI_Studio.svg): se
+# descargan una vez del repositorio de draw.io y se guardan en la caché.
+DRAWIO_RAW = 'https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/lib/'
+_download_failed = set()
+def download_lib(rel):
+    rel = rel.split('?')[0].split('#')[0]
+    if rel in _download_failed or os.environ.get('DRAWIO2VISIO_NO_DOWNLOAD') or '..' in rel.split('/'):
+        return None
+    dst = os.path.join(WEB, 'img', 'lib', *rel.split('/'))
+    try:
+        with urllib.request.urlopen(DRAWIO_RAW + urllib.parse.quote(rel), timeout=15) as r:
+            data = r.read()
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, 'wb') as f:
+            f.write(data)
+        warnings.append('icono descargado de draw.io (no estaba en la copia local): img/lib/%s' % rel)
+        return data
+    except Exception:
+        _download_failed.add(rel)
+        return None
+
 def image_bytes(url):
     """Return (bytes, kind) for an image reference, or (None, None)."""
     if url in imap or os.path.basename(url) in imap:
@@ -186,7 +208,7 @@ def image_bytes(url):
             return base64.b64decode(data + '=' * (-len(data) % 4)), kind
         except Exception:
             return urllib.parse.unquote(data).encode('utf-8'), kind
-    m = re.search(r'/img/lib/(.+)$', url)
+    m = re.search(r'(?:^|/)img/lib/(.+)$', url)
     cands = []
     if m:
         cands.append(os.path.join(WEB, 'img', 'lib', m.group(1)))
@@ -198,6 +220,10 @@ def image_bytes(url):
     loc = find_local(os.path.basename(urllib.parse.urlparse(url).path))
     if loc:
         return open(loc, 'rb').read(), os.path.splitext(loc)[1].lower().lstrip('.')
+    if m:
+        data = download_lib(m.group(1))
+        if data:
+            return data, os.path.splitext(m.group(1))[1].lower().lstrip('.')
     return None, None
 
 def hires_image(url, box, bg):
@@ -320,19 +346,33 @@ def emit_layout(lay):
              'runs': runs_of(lines)}
         emit_vertex(text_style(al, 'top', lines[0]), '\n'.join(l['text'] for l in lines), box, m)
 
-def emit_text_block(lines, box, align='center', valign='top', extra='', bg=None):
+def emit_text_block(lines, box, align='center', valign='top', extra='', bg=None, wrap_tb=None):
     """A single text box for the whole label. When the lines differ in size,
     colour or weight, post_vsdx writes one paragraph per line with its own
-    character format (meta 'runs'). Width sized for Visio fonts."""
+    character format (meta 'runs'). Width sized for Visio fonts.
+    wrap_tb: text box measured by draw.io for text that wraps (whiteSpace=wrap):
+    keep the cell width so that Visio wraps it where the browser did."""
     if not lines:
         return []
     x, y, w, h = box
     total = sum(l['size'] * 1.3 for l in lines)
+    widest = max(text_width(l['text'], l['size'], l['bold']) for l in lines) + 14
+    if wrap_tb and widest > w and wrap_tb[3] > total * 1.3:
+        same = all(s.get('font', '').lower() in WIN_FONTS for l in lines for s in l['segs'])
+        k = 0.01 if same else 0.05
+        tw = w * (1 + k)
+        tx = x + w / 2 - tw / 2 if align == 'center' else (x if align == 'left' else x + w - tw)
+        fill = 'fillColor=%s;' % bg if bg else ''
+        style = text_style(align, 'top', lines[0], extra + fill).replace('fillColor=none;' if bg else '\u00a7', '')
+        m = {'align': align, 'valign': 'top', 'margins': (0, 0, 0, 0), 'bold': False, 'image': False, 'textbg': bg,
+             'runs': runs_of(lines)}
+        emit_vertex(style, '\n'.join(l['text'] for l in lines), (tx, wrap_tb[1], tw, wrap_tb[3]), m)
+        return [(tx, wrap_tb[1], tw, wrap_tb[3])]
     if valign == 'middle':
         y = y + (h - total) / 2
     elif valign == 'bottom':
         y = y + h - total
-    tw = max(w, max(text_width(l['text'], l['size'], l['bold']) for l in lines) + 14)
+    tw = max(w, widest)
     tx = x + w / 2 - tw / 2 if align == 'center' else (x if align == 'left' else x + w - tw)
     fill = 'fillColor=%s;' % bg if bg else ''
     style = text_style(align, 'top', lines[0], extra + fill).replace('fillColor=none;' if bg else '\u00a7', '')
@@ -399,7 +439,8 @@ for k, o in enumerate(dump):
     # ---- plain text cells
     if 'text' in d and not d.get('shape') and not o.get('raster'):
         id2idx[o['id']] = len(meta)
-        emit_text_block(lines, b, d.get('align', 'center'), d.get('verticalAlign', 'middle'), bg=bg_of(d, True))
+        emit_text_block(lines, b, d.get('align', 'center'), d.get('verticalAlign', 'middle'), bg=bg_of(d, True),
+                        wrap_tb=o.get('tb') if d.get('whiteSpace') == 'wrap' else None)
         continue
 
     if o.get('raster'):                 # stencil or pasted picture drawn by draw.io

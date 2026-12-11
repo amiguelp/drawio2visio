@@ -181,7 +181,7 @@ def find_local(name):
     return _index.get(name.lower())
 
 # Iconos de img/lib que no están en la copia local (la librería viene de draw.io 15.7
-# y la app actual ofrece iconos más nuevos, p. ej. azure2/.../AI_Studio.svg): se
+# y la app actual ofrece iconos más nuevos, p. ej. algunos de azure2): se
 # descargan una vez del repositorio de draw.io y se guardan en la caché.
 DRAWIO_RAW = 'https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/lib/'
 _download_failed = set()
@@ -507,9 +507,20 @@ for k, o in enumerate(dump):
         ia = d.get('imageAlign', 'left'); iva = d.get('imageVerticalAlign', 'middle')
         ix = b[0] + (b[2] - iw) / 2 if ia == 'center' else (b[0] + b[2] - iw - spc if ia == 'right' else b[0] + spc)
         iy = b[1] + (b[3] - ih) / 2 if iva == 'middle' else (b[1] + b[3] - ih - spc if iva == 'bottom' else b[1] + spc)
-        label_img = (d['image'], (ix, iy, iw, ih))
+        # recuadro del icono: imageBackground (relleno) e imageBorder (borde), como mxLabel
+        ibg = d.get('imageBackground'); ibd = d.get('imageBorder')
+        frame = (ibg if ibg not in (None, '', 'none') else None, ibd if ibd not in (None, '', 'none') else None)
+        label_img = (d['image'], (ix, iy, iw, ih), ia, frame) if d['image'] or any(frame) else None
+        if label_img and not d['image']:
+            label_img = (None,) + label_img[1:]       # shape=label sin imagen: solo el recuadro
+        if d.get('indicatorShape') or d.get('indicatorImage'):
+            warnings.append('indicador de la forma label no convertido (indicatorShape/indicatorImage): %s' % o['id'])
         d = {k: v for k, v in d.items() if k not in ('image', 'imageWidth', 'imageHeight', 'imageAlign',
-                                                     'imageVerticalAlign', 'imageAspect', 'label', 'shape')}
+                                                     'imageVerticalAlign', 'imageAspect', 'label', 'shape',
+                                                     'imageBackground', 'imageBorder', 'indicatorShape',
+                                                     'indicatorImage', 'indicatorColor', 'indicatorWidth',
+                                                     'indicatorHeight', 'indicatorDirection', 'indicatorStrokeColor',
+                                                     'indicatorGradientColor')}
     is_image = 'image' in d or d.get('shape') == 'image'
     tb = o.get('tb')
     outside = bool(tb) and not inside(tb, b)
@@ -556,18 +567,35 @@ for k, o in enumerate(dump):
         if is_on(d, 'shadow'):
             m['shadow'] = True          # post_vsdx escribe una sombra suave de Visio
         if label_img:
-            # el texto centrado de las tarjetas suele ir justo de ancho: sin márgenes
-            # laterales Visio no lo parte en dos líneas
-            m['margins'] = (0, 0) + m['margins'][2:]
+            ib, ia = label_img[1], label_img[2]
+            ml, mr = m['margins'][:2]
+            if ia == 'left':
+                # icono a la izquierda: el texto empieza después del icono (draw.io lo
+                # reserva con spacingLeft; si el estilo no lo hace, al menos el icono)
+                ml = max(ml, ib[0] + ib[2] - b[0] + 4); mr = 0
+            elif ia == 'right':
+                mr = max(mr, b[0] + b[2] - ib[0] + 4); ml = 0
+            else:
+                # el texto centrado de las tarjetas suele ir justo de ancho: sin márgenes
+                # laterales Visio no lo parte en dos líneas
+                ml = mr = 0
+            m['margins'] = (ml, mr) + m['margins'][2:]
         emit_vertex('html=0;whiteSpace=wrap;' + style_str(keep) + FONT, in_text, b, m)
         if label_img:
-            ib = label_img[1]
-            emit_vertex('shape=image;html=1;imageAspect=0;aspect=fixed;image=%s;' % hires_image(label_img[0], ib, None), '', ib,
-                        {'align': 'center', 'valign': 'middle', 'margins': (0, 0, 0, 0), 'bold': False, 'image': True})
-            image_boxes.append(ib)
-        if in_text:
-            if label_img:
+            url, ib, _, (ibg, ibd) = label_img
+            plain = {'align': 'center', 'valign': 'middle', 'margins': (0, 0, 0, 0), 'bold': False, 'image': False}
+            # como mxImageShape: fondo, icono y el borde encima (si no, el icono lo tapa)
+            if ibg:
+                emit_vertex('rounded=0;html=1;fillColor=%s;strokeColor=none;' % ibg, '', ib, plain)
+            if url:
+                emit_vertex('shape=image;html=1;imageAspect=0;aspect=fixed;image=%s;' % hires_image(url, ib, None), '', ib,
+                            dict(plain, image=True))
+                image_boxes.append(ib)
+            if ibd:
+                emit_vertex('rounded=0;html=1;fillColor=none;strokeColor=%s;' % ibd, '', ib, plain)
+            if len(meta) > g0 + 1:
                 group_from(g0)
+        if in_text:
             continue
     if layout:
         emit_layout(layout)

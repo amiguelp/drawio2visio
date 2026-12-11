@@ -13,8 +13,9 @@ de forma que en Visio:
   ella y se editan haciendo doble clic en la forma;
 - cada contenedor va agrupado con su cabecera;
 - las tablas HTML dentro de una etiqueta se reconstruyen con formas de Visio;
-- las tarjetas con icono (forma `label` de draw.io: icono arriba y texto debajo
-  en la misma forma) se separan en tarjeta + icono, agrupados y en su sitio;
+- las tarjetas con icono (forma `label` de draw.io: icono y texto en la misma
+  forma) se separan en tarjeta + icono, agrupados y en su sitio;
+- las sombras de draw.io pasan a sombras suaves de Visio;
 - los iconos SVG salen nítidos (≥256 px) y se conserva la fuente original
   cuando es estándar de Windows (Arial, Calibri…).
 
@@ -120,6 +121,8 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 | Muestras de línea de las leyendas (un `<span>` vacío con borde dentro del texto) que desaparecen | Se dibujan como líneas de Visio en su sitio (color, grosor y discontinuas) y el texto que va detrás conserva su sangría (también cuando la muestra está en mitad de la línea) |
 | Imágenes deformadas (un icono redondo en una caja que no es cuadrada sale ovalado) | Se conserva la proporción de la imagen y se centra en su caja, como hace draw.io (salvo con `imageAspect=0`) |
 | Textos verticales (`horizontal=0`) que salen en horizontal y cortados | Cuadro de texto girado 90 grados |
+| Tarjetas con icono (forma `label`): el icono ocupaba toda la tarjeta y tapaba el texto | Tarjeta con su texto + icono aparte en la posición que le da draw.io (`imageAlign` left/center/right, `imageVerticalAlign` top/middle/bottom, `imageWidth`/`imageHeight`), agrupados. Con el icono a un lado, el texto deja su hueco; `imageBackground` e `imageBorder` se dibujan como recuadro del icono. Una forma `label` sin imagen queda como tarjeta normal |
+| Sombras: el exportador las convierte en un bloque negro opaco | Sombra suave de Visio 2013: negra al 75 % de transparencia, desplazada 2 px a la derecha y 3 px hacia abajo, difuminado de 1,5 pt. Se aplica a formas, tarjetas, iconos e imágenes, cuerpo de los contenedores y flechas. También funciona la casilla «Sombra» del panel Diagrama (sombra en todo el diagrama), salvo en las formas con `shadow=0` |
 | Iconos SVG minúsculos y borrosos | Rasterizado a ≥256 px |
 | Iconos de librerías (Cisco, AWS, Citrix, redes, P&ID…) convertidos en cuadrados de color | draw.io dibuja cada icono y se inserta como imagen en alta resolución (su nombre sigue siendo texto editable). Se añaden las librerías de stencils actuales de draw.io |
 | Imágenes pegadas dentro de un texto (p. ej. un diagrama pegado como imagen) | Se insertan como imagen; antes la pestaña quedaba vacía y daba error |
@@ -129,8 +132,13 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 - Al mover una forma, Visio vuelve a trazar sus flechas a su manera
   (ángulos rectos). Si prefieres que nunca cambien, usa `--no-glue`.
 - Las etiquetas de las flechas siguen siendo cuadros de texto aparte.
-- Los iconos de draw.io más nuevos que la librería local (por ejemplo los
-  de Azure recientes, como `AI_Studio.svg`) se descargan la primera vez del
+- Los textos sueltos (sin forma) no llevan sombra: draw.io sombrea las letras
+  y Visio no tiene nada equivalente. Se ignora sin avisar, porque con la
+  sombra de todo el diagrama afectaría a cada texto.
+- El indicador de una tarjeta `label` (`indicatorShape`, `indicatorImage`) no
+  se convierte; sale un aviso.
+- Los iconos de draw.io más nuevos que la librería local (por ejemplo
+  algunos de Azure recientes) se descargan la primera vez del
   repositorio de draw.io en GitHub (`raw.githubusercontent.com`) y se guardan
   en la caché; sale el aviso *icono descargado de draw.io*. Para no
   descargar nada: variable de entorno `DRAWIO2VISIO_NO_DOWNLOAD=1`.
@@ -160,6 +168,34 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
   letra de la segunda línea con el tamaño de la primera. Son fallos de ese
   visor; en Visio no aparecen.
 
+## Pruebas de regresión
+
+`ejemplo/` tiene diagramas que cubren los casos difíciles: tarjetas `label`
+con el icono arriba, a la izquierda, a la derecha, con recuadro y sin imagen
+(`tarjetas.drawio`); sombra global, contenedor, `shadow=0`, icono, flecha y
+texto suelto (`sombras.drawio`); leyenda con muestras de línea al principio y
+en mitad de la línea, texto vertical, texto partido en líneas, iconos que
+conservan su proporción y, en una segunda pestaña, un icono que no existe
+(`leyenda_y_textos.drawio`).
+
+```
+python comprobar_ejemplos.py
+```
+
+convierte todos y compara cada página con `ejemplo/esperado.json`: avisos,
+número de formas, grupos, flechas pegadas, imágenes, sombras, sangrías y
+textos girados, además de que el XML sea válido y no falte ninguna imagen.
+Tras un cambio que altere el resultado a propósito, y una vez revisado en
+Visio, `python comprobar_ejemplos.py --actualizar` guarda los nuevos valores.
+
+## Skill de Claude
+
+`skill/SKILL.md` es la skill «drawio-a-visio» para claude.ai.
+`python crear_skill.py` genera `drawio-a-visio.zip` con esa skill y los
+scripts actuales del repo; se sube en claude.ai (Ajustes → Capacidades →
+Skills) para que la skill convierta igual que esta herramienta. Hay que
+volver a generarla y subirla cuando cambie la versión.
+
 ## Ficheros
 
 | Fichero | Función |
@@ -173,3 +209,5 @@ prefieres un archivo por pestaña (`arquitectura_NombrePestaña.vsdx`), usa
 | `merge_vsdx.py` | Une las páginas en un único .vsdx (también se puede usar suelto) |
 | `update_check.py` | Comprueba si hay versión nueva en GitHub y actualiza la copia local |
 | `VERSION` | Número de versión del conversor (MAYOR.MENOR.PARCHE) |
+| `comprobar_ejemplos.py` | Pruebas de regresión con los diagramas de `ejemplo/` |
+| `crear_skill.py`, `skill/` | Genera la skill de Claude con los scripts actuales |

@@ -1,0 +1,10 @@
+<mxfile host="app.diagrams.net">
+<diagram id="s1" name="Sombras"><mxGraphModel dx="1000" dy="800" grid="1" gridSize="10" page="1" pageWidth="1169" pageHeight="827" shadow="1"><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="sw" value="Zona de red" style="swimlane;whiteSpace=wrap;html=1;startSize=30;fillColor=#DEEBF7;strokeColor=#2E75B6;fontStyle=1;swimlaneFillColor=#FFFFFF;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="300" height="220" as="geometry"/></mxCell>
+<mxCell id="r1" value="Con sombra (global)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F4E79;" vertex="1" parent="1"><mxGeometry x="80" y="100" width="200" height="50" as="geometry"/></mxCell>
+<mxCell id="r2" value="Sin sombra (shadow=0)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F4E79;shadow=0;" vertex="1" parent="1"><mxGeometry x="80" y="180" width="200" height="50" as="geometry"/></mxCell>
+<mxCell id="ic" value="Máquina virtual" style="image;aspect=fixed;html=1;image=img/lib/azure2/compute/Virtual_Machine.svg;" vertex="1" parent="1"><mxGeometry x="420" y="80" width="60" height="60" as="geometry"/></mxCell>
+<mxCell id="tx" value="Texto suelto: sin sombra en Visio" style="text;html=1;align=center;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="380" y="200" width="240" height="30" as="geometry"/></mxCell>
+<mxCell id="se" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeColor=#2E75B6;strokeWidth=2;" edge="1" parent="1" source="r1" target="ic"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram>
+</mxfile>

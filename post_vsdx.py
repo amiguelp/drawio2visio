@@ -116,7 +116,13 @@ def rich_text(sh, runs, ha, text_trans=0):
     indents = [(ln['segs'][0].get('indent') or 0) if ln['segs'] else 0 for ln in runs]
     if any(indents):
         para = '<Section N="Paragraph">%s</Section>' % ''.join(
-            '<Row IX="%d"><Cell N="HorzAlign" V="%d"/><Cell N="IndFirst" V="%r"/></Row>' % (k, ha, ind / PX)
+            # todas las celdas: solo la fila 0 hereda del estilo; en las demás una celda
+            # que falta vale 0 (SpLine=0 apila todas las líneas en la misma altura)
+            '<Row IX="%d"><Cell N="IndFirst" V="%r"/><Cell N="IndLeft" V="0"/><Cell N="IndRight" V="0"/>'
+            '<Cell N="SpLine" V="-1.2"/><Cell N="SpBefore" V="0"/><Cell N="SpAfter" V="0"/>'
+            '<Cell N="HorzAlign" V="%d"/><Cell N="Bullet" V="0"/><Cell N="BulletStr" V=""/>'
+            '<Cell N="BulletFont" V="0"/><Cell N="TextPosAfterBullet" V="0"/><Cell N="Flags" V="0"/></Row>'
+            % (k, ind / PX, ha)
             for k, ind in enumerate(indents))
         body = '\n'.join('<pp IX="%d"/>%s' % (k, l) for k, l in enumerate(lines))
     else:

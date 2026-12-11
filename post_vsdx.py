@@ -111,13 +111,22 @@ def rich_text(sh, runs, ha, text_trans=0):
         sh = re.sub(r'<Section N="Character">.*?</Section>', lambda m: char, sh, count=1, flags=re.S)
     else:
         sh = sh.replace('<Text>', char + '<Text>', 1)
-    para = '<Section N="Paragraph"><Row IX="0"><Cell N="HorzAlign" V="%d"/></Row></Section>' % ha
+    # sangría de primera línea (texto que va detrás de una muestra de línea en una
+    # leyenda): una fila de Paragraph por línea con su IndFirst
+    indents = [(ln['segs'][0].get('indent') or 0) if ln['segs'] else 0 for ln in runs]
+    if any(indents):
+        para = '<Section N="Paragraph">%s</Section>' % ''.join(
+            '<Row IX="%d"><Cell N="HorzAlign" V="%d"/><Cell N="IndFirst" V="%r"/></Row>' % (k, ha, ind / PX)
+            for k, ind in enumerate(indents))
+        body = '\n'.join('<pp IX="%d"/>%s' % (k, l) for k, l in enumerate(lines))
+    else:
+        para = '<Section N="Paragraph"><Row IX="0"><Cell N="HorzAlign" V="%d"/></Row></Section>' % ha
+        body = '<pp IX="0"/>' + '\n'.join(lines)
     if '<Section N="Paragraph">' in sh:
         sh = re.sub(r'<Section N="Paragraph">.*?</Section>', para, sh, count=1, flags=re.S)
     else:
         sh = sh.replace('<Text>', para + '<Text>', 1)
-    body = '\n'.join(lines)
-    return re.sub(r'<Text>.*?</Text>', lambda m: '<Text><pp IX="0"/>%s</Text>' % body, sh, count=1, flags=re.S)
+    return re.sub(r'<Text>.*?</Text>', lambda m: '<Text>%s</Text>' % body, sh, count=1, flags=re.S)
 
 # draw.io px per inch as written by VsdxExport (1 px = 0.254 mm)
 PX = 600 / 5.905511811023622

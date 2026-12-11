@@ -599,6 +599,15 @@ for m in meta:
 
 # same stacking order as draw.io: everything in model order (edges were computed last
 # because they need every label box, but they go back to their place)
+# Decoraciones del texto (muestras de línea de una leyenda: elementos HTML vacíos con
+# borde): líneas de Visio en su sitio, encima de su forma.
+for o in dump:
+    for dc in o.get('decos') or []:
+        cur_key[0] = o['_k']
+        cur_alpha[0] = None
+        emit_edge('html=1;endArrow=none;startArrow=none;strokeColor=%s;strokeWidth=%s;%s'
+                  % (dc['color'], r(max(0.25, dc['w'])), 'dashed=1;' if dc.get('dashed') else ''), dc['p'])
+
 perm = sorted(range(len(cells)), key=lambda i: keys[i])
 newpos = {old: new for new, old in enumerate(perm)}
 cells = [cells[i] for i in perm]

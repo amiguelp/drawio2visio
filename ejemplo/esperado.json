@@ -1,0 +1,102 @@
+{
+ "leyenda_y_textos.drawio": {
+  "avisos": [
+   "AVISO: 1 imagen(es) sin contenido se dejan vacías",
+   "AVISO: imagen no encontrada localmente: img/lib/azure2/general/Icono_Que_No_Existe.svg"
+  ],
+  "paginas": [
+   {
+    "formas": 9,
+    "grupos": 0,
+    "flechas_pegadas": 0,
+    "imagenes": 2,
+    "sombras": 0,
+    "sombras_difuminadas": 0,
+    "sangrias": 2,
+    "textos_girados": 1,
+    "imagenes_rotas": 0
+   },
+   {
+    "formas": 3,
+    "grupos": 0,
+    "flechas_pegadas": 1,
+    "imagenes": 1,
+    "sombras": 0,
+    "sombras_difuminadas": 0,
+    "sangrias": 0,
+    "textos_girados": 0,
+    "imagenes_rotas": 0
+   }
+  ]
+ },
+ "prueba.drawio": {
+  "avisos": [],
+  "paginas": [
+   {
+    "formas": 2,
+    "grupos": 0,
+    "flechas_pegadas": 0,
+    "imagenes": 1,
+    "sombras": 0,
+    "sombras_difuminadas": 0,
+    "sangrias": 0,
+    "textos_girados": 0,
+    "imagenes_rotas": 0
+   },
+   {
+    "formas": 16,
+    "grupos": 1,
+    "flechas_pegadas": 4,
+    "imagenes": 3,
+    "sombras": 0,
+    "sombras_difuminadas": 0,
+    "sangrias": 0,
+    "textos_girados": 0,
+    "imagenes_rotas": 0
+   },
+   {
+    "formas": 4,
+    "grupos": 0,
+    "flechas_pegadas": 1,
+    "imagenes": 1,
+    "sombras": 0,
+    "sombras_difuminadas": 0,
+    "sangrias": 0,
+    "textos_girados": 0,
+    "imagenes_rotas": 0
+   }
+  ]
+ },
+ "sombras.drawio": {
+  "avisos": [],
+  "paginas": [
+   {
+    "formas": 8,
+    "grupos": 1,
+    "flechas_pegadas": 1,
+    "imagenes": 1,
+    "sombras": 4,
+    "sombras_difuminadas": 4,
+    "sangrias": 0,
+    "textos_girados": 0,
+    "imagenes_rotas": 0
+   }
+  ]
+ },
+ "tarjetas.drawio": {
+  "avisos": [],
+  "paginas": [
+   {
+    "formas": 23,
+    "grupos": 6,
+    "flechas_pegadas": 2,
+    "imagenes": 6,
+    "sombras": 0,
+    "sombras_difuminadas": 0,
+    "sangrias": 0,
+    "textos_girados": 0,
+    "imagenes_rotas": 0
+   }
+  ]
+ }
+}
